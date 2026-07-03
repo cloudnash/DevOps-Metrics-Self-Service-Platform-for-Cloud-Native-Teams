@@ -1,0 +1,72 @@
+pipeline {
+    agent any
+
+    environment {
+        IMAGE_TAG = "registry.example.com/app:${env.GIT_COMMIT.take(8)}"
+        KUBE_NAMESPACE = "production"
+    }
+
+    stages {
+        stage('Lint') {
+            steps {
+                sh 'flake8 . --max-line-length=120'
+            }
+        }
+
+        stage('Unit Test') {
+            steps {
+                sh 'pytest --junitxml=report.xml'
+            }
+            post {
+                always {
+                    junit 'report.xml'
+                }
+            }
+        }
+
+        stage('Security Scan') {
+            steps {
+                sh 'trivy fs --exit-code 1 --severity HIGH,CRITICAL .'
+            }
+        }
+
+        stage('Build & Push') {
+            when { branch 'main' }
+            steps {
+                sh '''
+                    docker build -t $IMAGE_TAG .
+                    docker push $IMAGE_TAG
+                '''
+            }
+        }
+
+        stage('Deploy') {
+            when { branch 'main' }
+            steps {
+                sh '''
+                    kubectl set image deployment/app app=$IMAGE_TAG -n $KUBE_NAMESPACE
+                    kubectl rollout status deployment/app -n $KUBE_NAMESPACE --timeout=120s
+                '''
+            }
+        }
+
+        stage('Verify & Rollback on Failure') {
+            when { branch 'main' }
+            steps {
+                script {
+                    def healthy = sh(script: 'curl -sf https://app.example.com/healthz', returnStatus: true) == 0
+                    if (!healthy) {
+                        sh 'kubectl rollout undo deployment/app -n $KUBE_NAMESPACE'
+                        error('Health check failed — rolled back to previous version')
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        failure {
+            echo 'Pipeline failed — check logs and rollback status above.'
+        }
+    }
+}

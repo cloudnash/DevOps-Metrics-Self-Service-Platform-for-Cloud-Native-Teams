@@ -1,0 +1,72 @@
+{
+  "title": "DORA Metrics & Service Health",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Deployment Frequency (per day)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "dora_deployment_frequency_per_day{environment=\"production\"}" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Lead Time for Changes (hours)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        { "expr": "dora_lead_time_for_changes_hours{environment=\"production\"}" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Change Failure Rate (%)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "dora_change_failure_rate_percent{environment=\"production\"}" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "MTTR (hours)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        { "expr": "dora_mean_time_to_restore_hours{environment=\"production\"}" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Request Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [
+        { "expr": "sum(rate(http_requests_total[5m])) by (service)" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "5xx Error Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) by (service)" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "CPU / Memory Usage",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 14 },
+      "targets": [
+        { "expr": "rate(container_cpu_usage_seconds_total[5m])" },
+        { "expr": "container_memory_usage_bytes" }
+      ]
+    }
+  ]
+}

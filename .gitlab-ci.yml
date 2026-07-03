@@ -1,0 +1,64 @@
+stages:
+  - lint
+  - test
+  - scan
+  - build
+  - deploy
+  - verify
+
+variables:
+  IMAGE_TAG: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+
+lint:
+  stage: lint
+  image: python:3.12-slim
+  script:
+    - pip install flake8
+    - flake8 . --max-line-length=120
+
+unit-test:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -r requirements.txt
+    - pytest --junitxml=report.xml
+  artifacts:
+    reports:
+      junit: report.xml
+
+trivy-scan:
+  stage: scan
+  image: aquasec/trivy:latest
+  script:
+    - trivy fs --exit-code 1 --severity HIGH,CRITICAL .
+
+build-and-push:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  script:
+    - docker build -t $IMAGE_TAG .
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker push $IMAGE_TAG
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+deploy-k8s:
+  stage: deploy
+  image: bitnami/kubectl:latest
+  script:
+    - kubectl set image deployment/app app=$IMAGE_TAG -n $KUBE_NAMESPACE
+    - kubectl rollout status deployment/app -n $KUBE_NAMESPACE --timeout=120s
+  environment:
+    name: production
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+verify-health:
+  stage: verify
+  image: curlimages/curl:latest
+  script:
+    - curl --fail https://$SERVICE_URL/healthz || (kubectl rollout undo deployment/app -n $KUBE_NAMESPACE && exit 1)
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

@@ -1,0 +1,82 @@
+---
+- name: Bootstrap GitLab Runner / Jenkins agent nodes
+  hosts: ci_nodes
+  become: true
+
+  vars:
+    docker_users:
+      - ci-agent
+    node_exporter_version: "1.8.0"
+
+  tasks:
+    - name: Ensure system packages are up to date
+      apt:
+        update_cache: true
+        upgrade: dist
+
+    - name: Install base tooling
+      apt:
+        name:
+          - docker.io
+          - git
+          - curl
+          - jq
+          - unzip
+        state: present
+
+    - name: Create CI agent user
+      user:
+        name: ci-agent
+        groups: docker
+        shell: /bin/bash
+        create_home: true
+
+    - name: Add users to docker group
+      user:
+        name: "{{ item }}"
+        groups: docker
+        append: true
+      loop: "{{ docker_users }}"
+
+    - name: Download node_exporter
+      get_url:
+        url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
+        dest: /tmp/node_exporter.tar.gz
+
+    - name: Extract node_exporter
+      unarchive:
+        src: /tmp/node_exporter.tar.gz
+        dest: /opt/
+        remote_src: true
+
+    - name: Install node_exporter systemd unit
+      template:
+        src: templates/node_exporter.service.j2
+        dest: /etc/systemd/system/node_exporter.service
+
+    - name: Enable and start node_exporter
+      systemd:
+        name: node_exporter
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Harden SSH — disable root login
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^PermitRootLogin'
+        line: 'PermitRootLogin no'
+      notify: restart sshd
+
+    - name: Install GitLab Runner
+      shell: |
+        curl -L "https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh" | bash
+        apt-get install -y gitlab-runner
+      args:
+        creates: /usr/bin/gitlab-runner
+
+  handlers:
+    - name: restart sshd
+      systemd:
+        name: sshd
+        state: restarted
