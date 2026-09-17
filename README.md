@@ -2,7 +2,7 @@
 
 A self-service internal developer platform that gives engineering teams automated **CI/CD pipelines**, **DORA metrics tracking**, and **observability** out of the box — built to reduce the operational load on DevOps teams supporting cloud-native software at scale.
 
-> Built to simulate the real-world responsibilities of a DevOps engineer supporting large engineering teams: pipeline design, container orchestration, config management, and measurable delivery metrics.
+Built to simulate the real-world responsibilities of a DevOps engineer supporting large engineering teams: pipeline design, container orchestration, config management, and measurable delivery metrics.
 
 ---
 
